@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auris Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for microphone and speaker icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* Universal box-sizing for predictable layout */
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%; /* Ensure html and body take full height */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 50%, #081121 0%, #050c18 100%); /* Deep space background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #e0e0e0;
+            overflow: hidden; /* Prevent body scroll if container is smaller */
+        }
+        .container-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            min-height: 100vh;
+            position: relative;
+        }
+        .landing-page, .chat-container {
+            width: 95%; /* Make it fill more of the screen width */
+            max-width: 900px; /* Increased max-width for larger screens */
+            background-color: #121f3a; /* Darker blue-grey for container */
+            border-radius: 2rem; /* More rounded */
+            /* Enhanced layered shadow for floating effect */
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            min-height: 90vh; /* Use min-height to allow content to push it larger if needed */
+            height: auto; /* Allow height to adjust based on content */
+            border: 1px solid rgba(42, 98, 143, 0.2);
+            transition: all 0.3s ease-in-out;
+            position: absolute; /* Position both in the same place */
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: none; /* Hidden by default */
+            flex-direction: column;
+        }
+        .landing-page.active, .chat-container.active {
+            display: flex; /* Show active one */
+        }
+
+        .landing-page {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 2rem;
+        }
+        .landing-page h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            color: #2A628F; /* Accent color */
+            text-shadow: 0 0 15px rgba(42, 98, 143, 0.6);
+        }
+        .landing-page p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            max-width: 80%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .landing-page .auth-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            width: 80%;
+            max-width: 300px;
+        }
+        .landing-page .copyright {
+            font-size: 0.85rem;
+            color: #9ca3af;
+            margin-top: 2rem;
+        }
+
+        .chat-container:hover {
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(255, 255, 255, 0.1);
+            transform: translate(-50%, -50%) translateY(-2px);
+        }
+
+        .chat-header {
+            background: linear-gradient(to right, #0A2342 0%, #2A628F 100%);
+            color: white;
+            padding: 1.75rem;
+            text-align: center;
+            font-weight: 700;
+            font-size: 1.75rem;
+            border-top-left-radius: 2rem;
+            border-top-right-radius: 2rem;
+            border-bottom: 1px solid rgba(42, 98, 143, 0.3);
+            text-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-left: 2rem;
+            padding-right: 2rem;
+        }
+        .chat-header-text {
+            flex-grow: 1;
+            text-align: center;
+        }
+        /* User status and logout button removed - no longer needed */
+        .user-status, .logout-button {
+            display: none !important; 
+        }
+
+        /* Removed TTS button style from header */
+        .tts-toggle-button {
+            display: none;
+        }
+
+
+        .chat-messages {
+            flex-grow: 1;
+            padding: 1.5rem; /* Existing padding */
+            padding-right: 2.5rem; /* Increased right padding for more scrollbar clearance */
+            overflow-y: auto; /* This is key for vertical scrolling */
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            background-color: #0d1a2f; /* Solid background color */
+            border-bottom: 1px solid rgba(42, 98, 143, 0.1);
+            position: relative;
+            /* Explicitly setting height for predictable scrolling within a flex container */
+            height: calc(100% - 1.75rem - 1px - 4rem - 1.5rem - 0.4rem); /* Header height + border + input height + input margin bottom + padding adjustments */
+            max-height: calc(90vh - 1.75rem - 1px - 4rem - 1.5rem - 0.4rem); /* Prevents messages from pushing container too big */
+        }
+        .message {
+            max-width: 85%;
+            padding: 0.85rem 1.4rem;
+            border-radius: 1.5rem;
+            position: relative;
+            z-index: 1;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            background-color: #2c3e50; /* Solid color */
+            word-break: break-word; /* Prevents long words/URLs from overflowing */
+        }
+        .message.user {
+            align-self: flex-end;
+            background-color: #3b82f6; /* Solid color */
+            color: white;
+            border-bottom-right-radius: 0.5rem;
+        }
+        .message.bot {
+            align-self: flex-start;
+            background-color: #2c3e50; /* Darker blue-grey for bot messages */
+            color: #e0e0e0;
+            border-bottom-left-radius: 0.5rem;
+        }
+        .message.bot ol, .message.bot ul {
+            padding-left: 1.5em;
+            margin-bottom: 0.5em;
+            list-style-type: decimal;
+        }
+        .message.bot li {
+            margin-bottom: 0.25em;
+        }
+
+        /* Feedback controls at the bottom of each message */
+        .feedback-controls {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end; /* Align to the right */
+            gap: 0.5rem; /* Space between buttons */
+            padding-top: 0.5rem;
+            margin-top: 0.5rem;
+            border-top: 1px solid rgba(42, 98, 143, 0.2); /* Subtle separator */
+        }
+
+        .feedback-button {
+            background: none;
+            border: none;
+            color: #a0aec0; /* Lighter gray */
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s ease;
+            display: flex; /* For icon alignment */
+            align-items: center;
+            justify-content: center;
+        }
+
+        .feedback-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            filter: brightness(1.2);
+        }
+
+        .feedback-button:active {
+            transform: translateY(0);
+            box-shadow: none;
+            filter: none;
+        }
+
+        /* Specific styling for TTS loading dots */
+        .tts-loading-indicator {
+            display: none; /* Hidden by default */
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            margin-left: 0.25rem;
+            margin-right: 0.25rem;
+        }
+        .tts-loading-indicator.active {
+            display: flex;
+        }
+        .tts-loading-indicator .loading-dots span {
+            display: inline-block;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background-color: #93c5fd; /* Light blue for TTS loading */
+            animation: pulse-dot 1.5s infinite ease-in-out both;
+            box-shadow: 0 0 4px #93c5fd;
+        }
+        .tts-loading-indicator .loading-dots span:nth-child(1) { animation-delay: 0s; }
+        .tts-loading-indicator .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .tts-loading-indicator .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+
+        .chat-input-area {
+            display: flex;
+            flex-direction: column;
+            padding: 0.4rem 1rem;
+            background-color: #121f3a;
+            border-top: 1px solid rgba(42, 98, 143, 0.2);
+            border-bottom-left-radius: 2rem;
+            border-bottom-right-radius: 2rem;
+        }
+        .input-row {
+            display: flex;
+            width: 100%;
+            margin-bottom: 0.3rem;
+            align-items: center;
+        }
+        .chat-input {
+            flex-grow: 1;
+            padding: 0.5rem 0.8rem;
+            border: 1px solid #4a5568;
+            background-color: #212e47;
+            color: #e0e0e0;
+            border-radius: 9999px;
+            outline: none;
+            font-size: 0.9rem;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.3);
+        }
+        .chat-input:focus {
+            border-color: #2A628F;
+            box-shadow: 0 0 0 3px rgba(42, 98, 143, 0.5), inset 0 1px 3px rgba(0,0,0,0.5);
+        }
+        .send-button, .feature-button {
+            background: linear-gradient(to right, #0A2342 0%, #2A628F 100%);
+            color: white;
+            border: none;
+            padding: 0.4rem 0.9rem;
+            margin-left: 0.5rem;
+            border-radius: 9999px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+            transition: transform 0.2s ease, box-shadow 0.3s ease, filter 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        .send-button:hover, .feature-button:hover {
+            transform: translateY(-2px) scale(1.01);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4), 0 0 15px rgba(42, 98, 143, 0.7);
+            filter: brightness(1.25);
+        }
+        .send-button:active, .feature-button:active {
+            transform: translateY(0);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 0 3px rgba(42, 98, 143, 0.4);
+            filter: brightness(1.0);
+        }
+
+        /* Specific style for speech input button to make it square */
+        .speech-input-button {
+            background: linear-gradient(to right, #0A2342 0%, #2A628F 100%);
+            color: white;
+            border: none;
+            width: 2.5rem; /* Make it square */
+            height: 2.5rem; /* Make it square */
+            margin-left: 0.5rem;
+            border-radius: 50%; /* Make it round */
+            cursor: pointer;
+            font-size: 1.1rem; /* Larger icon */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s ease, box-shadow 0.3s ease, filter 0.2s ease;
+        }
+
+        .speech-input-button:hover {
+            transform: translateY(-2px) scale(1.01);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4), 0 0 15px rgba(42, 98, 143, 0.7);
+            filter: brightness(1.25);
+        }
+
+        .speech-input-button:active {
+            transform: translateY(0);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 0 3px rgba(42, 98, 143, 0.4);
+            filter: brightness(1.0);
+        }
+
+        .speech-input-button.listening {
+            background: linear-gradient(to right, #dc2626 0%, #ef4444 100%); /* Red when listening */
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.7);
+            animation: pulse-red 1.5s infinite ease-in-out both;
+        }
+
+        @keyframes pulse-red {
+            0%, 100% {
+                box-shadow: 0 0 15px rgba(239, 68, 68, 0.7);
+            }
+            50% {
+                box-shadow: 0 0 25px rgba(239, 68, 68, 1);
+            }
+        }
+
+
+        .feature-buttons-row {
+            display: flex;
+            flex-wrap: wrap; /* Allow wrapping on small screens */
+            justify-content: center; /* Center items on small screens */
+            gap: 0.5rem;
+            width: 100%;
+            margin-top: 0.5rem;
+            align-items: center;
+        }
+
+        /* For small screens and up (sm breakpoint) */
+        @media (min-width: 640px) {
+            .feature-buttons-row {
+                justify-content: space-between; /* Distribute items with space between on larger screens */
+            }
+            .feature-buttons-row > div:first-child { /* Select the Auris Actions wrapper */
+                margin-right: auto; /* Push it to the left, creating space */
+            }
+        }
+
+        /* New dropdown-item class for buttons inside the dropdown */
+        .dropdown-item {
+            background: none;
+            color: #e0e0e0; /* Match text color */
+            border: none;
+            padding: 0.75rem 1rem;
+            width: 100%;
+            text-align: left;
+            border-radius: 0; /* No rounded corners for individual items */
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: background-color 0.2s ease, color 0.2s ease;
+            display: block; /* Ensure they take full width and stack */
+            margin-left: 0; /* Remove margin from feature-button */
+            box-shadow: none; /* Remove shadow */
+        }
+
+        .dropdown-item:hover {
+            background-color: rgba(42, 98, 143, 0.7); /* Highlight on hover */
+            transform: none; /* No transform on hover */
+            box-shadow: none; /* No shadow on hover */
+            filter: none; /* No filter on hover */
+        }
+        .dropdown-item:active {
+            transform: none;
+            box-shadow: none;
+            filter: none;
+        }
+
+        .contextual-actions-wrapper { /* Renamed from contextual-actions for clarity */
+            display: none; /* Hidden by default, controlled by JS */
+            flex-shrink: 0; /* Prevent it from shrinking */
+            width: 100%; /* Full width on small screens */
+        }
+
+        .contextual-actions-wrapper.active {
+            display: block; /* Use block to occupy space vertically when active */
+        }
+
+        @media (min-width: 640px) { /* On medium screens and up */
+            .contextual-actions-wrapper {
+                width: auto; /* Auto width on larger screens */
+            }
+        }
+
+        .loading-indicator {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 0.5rem;
+            font-style: italic;
+            color: #9ca3af;
+            font-weight: 500;
+            font-size: 0.85rem;
+            gap: 0.4rem;
+            opacity: 0;
+            transition: opacity 0.4s ease-in-out;
+        }
+        .loading-indicator.active {
+            opacity: 1;
+        }
+        .loading-dots span {
+            display: inline-block;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background-color: #2A628F;
+            margin: 0 2px;
+            animation: pulse-dot 1.5s infinite ease-in-out both;
+            box-shadow: 0 0 4px #2A628F;
+        }
+        .loading-dots span:nth-child(1) { animation-delay: 0s; }
+        .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes pulse-dot {
+            0%, 80%, 100% {
+                transform: scale(0);
+                opacity: 0;
+                box-shadow: 0 0 0px #2A628F;
+            }
+            40% {
+                transform: scale(1);
+                opacity: 1;
+                box-shadow: 0 0 6px #2A628F;
+            }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .chat-container {
+                height: 95vh;
+                max-width: 95%;
+                border-radius: 1.5rem;
+            }
+            .chat-header {
+                font-size: 1.4rem;
+                padding: 1.1rem;
+                border-top-left-radius: 1.5rem;
+                border-top-right-radius: 1.5rem;
+            }
+            .chat-messages {
+                padding: 1.1rem;
+                padding-right: 2rem; /* Adjusted for smaller screens, increased slightly */
+                gap: 0.7rem;
+            }
+            .message {
+                padding: 0.6rem 1rem;
+                border-radius: 0.9rem;
+            }
+            .chat-input-area {
+                padding: 0.4rem 0.8rem;
+                border-bottom-left-radius: 1.5rem;
+                border-bottom-right-radius: 1.5rem;
+            }
+            .send-button, .feature-button {
+                padding: 0.4rem 0.8rem;
+                margin-left: 0.3rem;
+                font-size: 0.75rem;
+            }
+            .input-row {
+                margin-bottom: 0.3rem;
+            }
+            /* The feature-buttons-row is already set to flex-wrap and justify-center on small screens */
+            .feature-button {
+                flex-grow: 1; /* Make buttons grow to fill space */
+                min-width: unset; /* Override min-width if necessary for small screens */
+            }
+            .dropdown-item {
+                flex-grow: unset; /* Dropdown items should not grow like main buttons */
+            }
+            .loading-indicator {
+                font-size: 0.75rem;
+                padding: 0.3rem;
+            }
+            .loading-dots span {
+                width: 4px;
+                height: 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-wrapper">
+        <!-- Landing Page -->
+        <div class="landing-page active" id="landing-page">
+            <h1>Welcome to Auris</h1>
+            <p>
+                Auris is a personalized AI assistant, developed with the aim of revolutionizing human-AI interaction.
+                It runs on <strong>B.A.R.I (Binary Artificial Reasoning Intelligence)</strong>, a cutting-edge
+                system by Rizzy AI.
+            </p>
+            <p>
+                Our mission is to create an AI experience that is not only intelligent but also deeply personal and intuitive.
+            </p>
+            <div class="auth-buttons">
+                <button id="go-chat-button" class="send-button enter-button">Go to Chat</button>
+            </div>
+            <p class="copyright">
+                &copy; 2025 Lyoneal Barryzy. All Rights Reserved.
+            </p>
+        </div>
+
+        <!-- Chat Container (Initially hidden) -->
+        <div class="chat-container" id="chat-container">
+            <div class="chat-header">
+                <span class="chat-header-text">Auris: Your Personalized AI Chatbot</span>
+                <!-- TTS Toggle Button removed from header as per-message buttons are added -->
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <!-- Messages will be appended here by JS -->
+            </div>
+            <div class="loading-indicator" id="loading-indicator">
+                <span>Auris is thinking</span>
+                <div class="loading-dots">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <div class="input-row">
+                    <input type="text" id="user-input" class="chat-input" placeholder="Type your message...">
+                    <button id="speech-input-button" class="speech-input-button" title="Speak your message"><i class="fas fa-microphone"></i></button>
+                    <button id="send-button" class="send-button">Send</button>
+                </div>
+                <!-- This wrapper will be shown/hidden to display the Auris Actions dropdown -->
+                <div id="auris-actions-wrapper" class="relative contextual-actions-wrapper"> 
+                    <button id="auris-actions-button" class="feature-button w-full inline-flex items-center justify-center px-4 py-2">
+                        ✨ Auris Actions <span class="ml-2">&#9660;</span>
+                    </button>
+                    <!-- Dropdown menu content -->
+                    <div id="auris-actions-dropdown" class="origin-bottom-left absolute bottom-full left-0 mb-2 w-full sm:w-48 rounded-md shadow-lg bg-gray-800 ring-1 ring-black ring-opacity-5 focus:outline-none z-10 hidden">
+                        <div class="py-1" role="menu" aria-orientation="vertical" aria-labelledby="auris-actions-button">
+                            <button id="summarize-button" class="dropdown-item" role="menuitem">✨ Summarize</button>
+                            <button id="brainstorm-button" class="dropdown-item" role="menuitem">💡 Brainstorm Ideas</button>
+                            <button id="rewrite-button" class="dropdown-item" role="menuitem">✍️ Rewrite</button>
+                            <button id="generate-song-idea-button" class="dropdown-item" role="menuitem">🎶 Song Idea</button>
+                            <button id="empathize-button" class="dropdown-item" role="menuitem">❤️ Empathetic Response</button>
+                            <button id="quick-fact-button" class="dropdown-item" role="menuitem">📚 Quick Fact</button>
+                            <button id="sentiment-button" class="dropdown-item" role="menuitem">😊 Analyze Sentiment</button>
+                            <button id="translate-button" class="dropdown-item" role="menuitem">🌐 Translate</button>
+                            <button id="joke-button" class="dropdown-item" role="menuitem">😂 Tell Me a Joke</button>
+                            <button id="fact-check-button" class="dropdown-item" role="menuitem">🧐 Fact Check</button>
+                            <button id="creative-story-button" class="dropdown-item" role="menuitem">✨ Creative Story Idea</button>
+                        </div>
+                    </div>
+                </div>
+                <!-- New Chat button remains in its own row, but now potentially beside the Auris Actions wrapper on larger screens -->
+                <div class="feature-buttons-row">
+                    <button id="new-chat-button" class="feature-button w-full sm:w-auto">🚀 New Chat</button> 
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Get common UI elements
+        const landingPage = document.getElementById('landing-page');
+        const chatContainer = document.getElementById('chat-container');
+        const goChatButton = document.getElementById('go-chat-button'); // "Go to Chat" button
+
+        const chatMessages = document.getElementById('chat-messages');
+        const userInput = document.getElementById('user-input');
+        const sendButton = document.getElementById('send-button');
+        const speechInputButton = document.getElementById('speech-input-button'); // Speech input button
+
+        // Feature buttons
+        const summarizeButton = document.getElementById('summarize-button');
+        const brainstormButton = document.getElementById('brainstorm-button');
+        const newChatButton = document.getElementById('new-chat-button');
+        const rewriteButton = document.getElementById('rewrite-button'); 
+        const generateSongIdeaButton = document.getElementById('generate-song-idea-button'); 
+        const empathizeButton = document.getElementById('empathize-button'); 
+        const quickFactButton = document.getElementById('quick-fact-button'); 
+        const loadingIndicator = document.getElementById('loading-indicator');
+        
+        const aurisActionsWrapper = document.getElementById('auris-actions-wrapper');
+        const aurisActionsButton = document.getElementById('auris-actions-button');
+        const aurisActionsDropdown = document.getElementById('auris-actions-dropdown');
+
+        // New feature buttons
+        const sentimentButton = document.getElementById('sentiment-button');
+        const translateButton = document.getElementById('translate-button');
+        const jokeButton = document.getElementById('joke-button');
+        const factCheckButton = document.getElementById('fact-check-button');
+        const creativeStoryButton = document.getElementById('creative-story-button');
+
+
+        // Initial welcome message for a new chat - used for LLM history reset
+        const initialWelcomeMessage = { role: "model", parts: [{ text: "Hello! I am Auris, your personalized AI assistant. How can I help you today? 👋😊" }] };
+
+        // Global variable to store conversation history for the LLM
+        // This will now be a local array only, no persistence
+        let conversationHistoryForLLM = []; 
+        
+        // Global variable to track the last hardcoded topic discussed (for specific follow-ups)
+        let lastHardcodedTopic = null; 
+
+        // Speech Recognition setup
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let isListening = false;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = true; // Set to true for continuous listening
+            recognition.interimResults = true; // Crucial for getting partial results
+            recognition.lang = 'en-US'; // Set recognition language
+
+            recognition.onstart = () => {
+                isListening = true;
+                speechInputButton.classList.add('listening');
+                speechInputButton.innerHTML = '<i class="fas fa-microphone-alt"></i> Stop Listening'; // Change button text
+                userInput.placeholder = "Listening...";
+                sendButton.disabled = true; // Disable send button while speaking
+
+                speechInputButton.disabled = false; // Ensure it's clickable to stop it
+                userInput.value = ''; // Clear input field visually at the start of a new session
+            };
+
+            recognition.onresult = (event) => {
+                let liveTranscript = ''; // This will hold all recognized text for the current onresult event
+                for (let i = 0; i < event.results.length; ++i) {
+                    // Accumulate transcript from all results (final and interim)
+                    liveTranscript += event.results[i][0].transcript;
+                }
+                userInput.value = liveTranscript; // Directly set the input value with the entire recognized text
+            };
+
+            recognition.onerror = (event) => {
+                console.error("Speech recognition error:", event.error);
+                addMessage(`Speech input error: ${event.error}. Please try again.`, 'bot', false);
+                isListening = false; // Error should stop listening
+                speechInputButton.classList.remove('listening');
+                speechInputButton.innerHTML = '<i class="fas fa-microphone"></i> Speak'; // Reset button text
+                userInput.placeholder = "Type your message...";
+                sendButton.disabled = false; // Re-enable send button
+                speechInputButton.disabled = false; // Explicitly re-enable the speech button
+            };
+
+            recognition.onend = () => {
+                // This event fires when recognition stops (either explicitly by user or due to timeout/error)
+                isListening = false;
+                speechInputButton.classList.remove('listening');
+                speechInputButton.innerHTML = '<i class="fas fa-microphone"></i> Speak'; // Reset button text
+                userInput.placeholder = "Type your message...";
+                sendButton.disabled = false; // Re-enable send button
+                speechInputButton.disabled = false; // Explicitly re-enable the speech button
+            };
+
+            speechInputButton.addEventListener('click', () => {
+                if (isListening) {
+                    recognition.stop(); // This will trigger onend
+                } else {
+                    recognition.start(); // This will trigger onstart and handle clearing userInput.value
+                }
+            });
+        } else {
+            // Hide the speech input button if not supported
+            speechInputButton.style.display = 'none';
+            console.warn("Web Speech API not supported in this browser.");
+        }
+
+        // Text-to-Speech (TTS) setup
+        // Note: Using a custom AudioContext to handle PCM data from Gemini API
+        let audioContext = null;
+        let currentAudioBufferSource = null; // To keep track of the current playing source
+
+        // Utility function to convert base64 to ArrayBuffer
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        // Utility function to convert PCM (raw audio) to WAV format
+        function pcmToWav(pcmData, sampleRate) {
+            const numChannels = 1; // Assuming mono audio from API
+            const bytesPerSample = 2; // Signed 16-bit PCM
+
+            const buffer = new ArrayBuffer(44 + pcmData.length * bytesPerSample);
+            const view = new DataView(buffer);
+
+            // RIFF chunk descriptor
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + pcmData.length * bytesPerSample, true);
+            writeString(view, 8, 'WAVE');
+
+            // FMT chunk
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM format
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+            view.setUint16(32, numChannels * bytesPerSample, true);
+            view.setUint16(34, bytesPerSample * 8, true); // Bits per sample
+
+            // DATA chunk
+            writeString(view, 36, 'data');
+            view.setUint32(40, pcmData.length * bytesPerSample, true);
+
+            // Write PCM data
+            for (let i = 0; i < pcmData.length; i++) {
+                view.setInt16(44 + i * bytesPerSample, pcmData[i], true);
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        // Function to handle TTS playback for a specific message
+        async function playMessageTTS(messageElement, textToSpeak) {
+            const ttsPlayButton = messageElement.querySelector('.tts-play-button');
+            const ttsLoadingIndicator = messageElement.querySelector('.tts-loading-indicator');
+
+            if (!ttsPlayButton || !ttsLoadingIndicator) {
+                console.error("TTS controls not found for message element.");
+                return;
+            }
+
+            // Stop any currently playing audio before starting a new one
+            if (currentAudioBufferSource) {
+                currentAudioBufferSource.stop();
+                currentAudioBufferSource.disconnect();
+                currentAudioBufferSource = null;
+            }
+
+            // Show loading indicator, disable button
+            ttsLoadingIndicator.classList.add('active');
+            ttsPlayButton.disabled = true;
+            ttsPlayButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; // Spinner icon
+
+            // Clean the text before sending to TTS API
+            const cleanText = textToSpeak.replace(/<[^>]*>/g, '').trim();
+
+            if (cleanText.length === 0) {
+                console.warn("Attempted to speak empty or whitespace-only text, skipping TTS.");
+                ttsLoadingIndicator.classList.remove('active');
+                ttsPlayButton.disabled = false;
+                ttsPlayButton.innerHTML = '<i class="fas fa-volume-up"></i>';
+                return; // Do not call API with empty text
+            }
+
+            // Initialize AudioContext if not already done
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            // Ensure AudioContext is running (important for autoplay policies)
+            if (audioContext.state === 'suspended') {
+                await audioContext.resume();
+            }
+
+            const payload = {
+                contents: [{
+                    parts: [{ text: cleanText }]
+                }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: "Kore" }
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+            const apiKey = "AIzaSyADN2HxEGR-4HkK-zyGwBZfpTuFvJcsCAw"; // Use the provided API key
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    console.error(`TTS API HTTP error! Status: ${response.status}`);
+                    const errorText = await response.text();
+                    console.error("Response Text:", errorText);
+                    throw new Error(`TTS API error: ${response.status} - ${errorText.substring(0, 100)}...`);
+                }
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/L16")) {
+                    const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1], 10) : 16000;
+
+                    const pcmArrayBuffer = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmArrayBuffer);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        audioContext.decodeAudioData(reader.result, (buffer) => {
+                            const source = audioContext.createBufferSource();
+                            source.buffer = buffer;
+                            source.connect(audioContext.destination);
+                            source.start(0);
+
+                            currentAudioBufferSource = source; // Store reference
+
+                            source.onended = () => {
+                                if (currentAudioBufferSource === source) {
+                                    currentAudioBufferSource = null;
+                                    ttsLoadingIndicator.classList.remove('active');
+                                    ttsPlayButton.disabled = false;
+                                    ttsPlayButton.innerHTML = '<i class="fas fa-volume-up"></i>';
+                                }
+                            };
+                        }, (e) => {
+                            console.error("Error decoding audio data from WAV blob:", e);
+                            ttsLoadingIndicator.classList.remove('active');
+                            ttsPlayButton.disabled = false;
+                            ttsPlayButton.innerHTML = '<i class="fas fa-volume-up"></i>';
+                        });
+                    };
+                    reader.onerror = (e) => {
+                        console.error("Error reading WAV blob:", e);
+                        ttsLoadingIndicator.classList.remove('active');
+                        ttsPlayButton.disabled = false;
+                        ttsPlayButton.innerHTML = '<i class="fas fa-volume-up"></i>';
+                    };
+                    reader.readAsArrayBuffer(wavBlob);
+
+                } else {
+                    console.warn("Gemini TTS API did not return valid audio data for:", cleanText, "Response:", result);
+                    ttsLoadingIndicator.classList.remove('active');
+                    ttsPlayButton.disabled = false;
+                    ttsPlayButton.innerHTML = '<i class="fas fa-volume-up"></i>';
+                }
+            } catch (error) {
+                console.error("Error calling Gemini TTS API:", error);
+                ttsLoadingIndicator.classList.remove('active');
+                ttsPlayButton.disabled = false;
+                ttsPlayButton.innerHTML = '<i class="fas fa-volume-up"></i>';
+            }
+        }
+
+        // Function to handle "Go to Chat" button click
+        goChatButton.addEventListener('click', () => {
+            landingPage.classList.remove('active');
+            chatContainer.classList.add('active');
+            startNewChat(); // Start a fresh chat session
+        });
+
+
+        // Appends a message to the chat UI and handles streaming effect
+        function addMessage(text, sender, isLlmGenerated = false) { 
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message', sender);
+            // Mark if generated by LLM, important for streaming and feature buttons
+            messageDiv.dataset.isLlmGenerated = isLlmGenerated ? 'true' : 'false'; 
+            chatMessages.appendChild(messageDiv);
+            
+            // Check if user is near the bottom to auto-scroll
+            const isNearBottom = chatMessages.scrollHeight - chatMessages.scrollTop <= chatMessages.clientHeight + 100;
+
+            if (sender === 'bot') {
+                let currentText = '';
+                const words = text.split(/(\s+)/); 
+
+                let i = 0;
+                function typeWriter() {
+                    if (i < words.length) {
+                        currentText += words[i];
+                        messageDiv.innerHTML = currentText; // Use innerHTML to preserve formatting
+
+                        if (isNearBottom) {
+                            chatMessages.scrollTop = chatMessages.scrollHeight;
+                            document.querySelector('.chat-input-area').scrollIntoView({ behavior: 'smooth', block: 'end' });
+                        }
+                        i++;
+                        setTimeout(typeWriter, 20); // Adjust typing speed
+                    } else {
+                        // After streaming, add feedback controls
+                        const feedbackControlsDiv = document.createElement('div');
+                        feedbackControlsDiv.classList.add('feedback-controls');
+                        messageDiv.appendChild(feedbackControlsDiv); // Append controls to the message itself
+
+                        // Thumbs Up button
+                        const thumbsUpButton = document.createElement('button');
+                        thumbsUpButton.classList.add('feedback-button');
+                        thumbsUpButton.innerHTML = '<i class="fas fa-thumbs-up"></i>';
+                        thumbsUpButton.title = 'Like this response';
+                        thumbsUpButton.addEventListener('click', () => {
+                            console.log('Feedback: Liked response -', text.substring(0, 50) + '...');
+                            // Implement actual like logic here (e.g., send to server)
+                        });
+                        feedbackControlsDiv.appendChild(thumbsUpButton);
+
+                        // Thumbs Down button
+                        const thumbsDownButton = document.createElement('button');
+                        thumbsDownButton.classList.add('feedback-button');
+                        thumbsDownButton.innerHTML = '<i class="fas fa-thumbs-down"></i>';
+                        thumbsDownButton.title = 'Dislike this response';
+                        thumbsDownButton.addEventListener('click', () => {
+                            console.log('Feedback: Disliked response -', text.substring(0, 50) + '...');
+                            // Implement actual dislike logic here (e.g., send to server)
+                        });
+                        feedbackControlsDiv.appendChild(thumbsDownButton);
+
+                        // Share button
+                        const shareButton = document.createElement('button');
+                        shareButton.classList.add('feedback-button');
+                        shareButton.innerHTML = '<i class="fas fa-share-alt"></i>';
+                        shareButton.title = 'Share response';
+                        shareButton.addEventListener('click', () => {
+                            navigator.clipboard.writeText(text.replace(/<[^>]*>/g, ''))
+                                .then(() => console.log('Response copied to clipboard!'))
+                                .catch(err => console.error('Failed to copy text: ', err));
+                            // Provide visual feedback to user (e.g., a temporary tooltip)
+                        });
+                        feedbackControlsDiv.appendChild(shareButton);
+
+                        // Spacer to push TTS to the right
+                        const spacerDiv = document.createElement('div');
+                        spacerDiv.classList.add('flex-grow');
+                        feedbackControlsDiv.appendChild(spacerDiv);
+
+                        // TTS Play button
+                        const ttsPlayButton = document.createElement('button');
+                        ttsPlayButton.classList.add('tts-play-button', 'feedback-button');
+                        ttsPlayButton.innerHTML = '<i class="fas fa-volume-up"></i>';
+                        ttsPlayButton.title = 'Listen to response';
+                        ttsPlayButton.addEventListener('click', () => playMessageTTS(messageDiv, text));
+                        feedbackControlsDiv.appendChild(ttsPlayButton);
+
+                        // TTS Loading Indicator
+                        const ttsLoadingIndicator = document.createElement('div');
+                        ttsLoadingIndicator.classList.add('tts-loading-indicator');
+                        ttsLoadingIndicator.innerHTML = '<div class="loading-dots"><span></span><span></span><span></span></div>';
+                        feedbackControlsDiv.appendChild(ttsLoadingIndicator);
+
+                        showLoading(false);
+                        showContextualActionsWrapper(true);
+                        sendButton.disabled = false; // Re-enable send button
+                    }
+                }
+                typeWriter();
+            } else {
+                // For user messages
+                messageDiv.innerHTML = text;
+                if (isNearBottom) {
+                    requestAnimationFrame(() => {
+                        chatMessages.scrollTop = chatMessages.scrollHeight;
+                        document.querySelector('.chat-input-area').scrollIntoView({ behavior: 'smooth', block: 'end' });
+                    });
+                }
+                showLoading(false); // Ensure loading is off for instant messages
+                showContextualActionsWrapper(true); // Show buttons
+                sendButton.disabled = false; // Re-enable send button
+            }
+        }
+
+        // Toggles the global loading indicator and disables/enables UI elements
+        function showLoading(show) {
+            loadingIndicator.classList.toggle('active', show);
+            sendButton.disabled = show;
+            speechInputButton.disabled = show; // Re-added: Disable/enable speech button based on global loading
+            aurisActionsButton.disabled = show;
+            summarizeButton.disabled = show;
+            brainstormButton.disabled = show;
+            rewriteButton.disabled = show;
+            generateSongIdeaButton.disabled = show;
+            empathizeButton.disabled = show;
+            quickFactButton.disabled = show;
+            sentimentButton.disabled = show; 
+            translateButton.disabled = show;
+            jokeButton.disabled = show;
+            factCheckButton.disabled = show; 
+            creativeStoryButton.disabled = show; 
+            newChatButton.disabled = show;
+            userInput.disabled = show;
+            if (show) {
+                aurisActionsDropdown.classList.add('hidden'); // Hide dropdown when loading starts
+                if (currentAudioBufferSource) { // Stop speech if loading starts
+                    currentAudioBufferSource.stop();
+                    currentAudioBufferSource.disconnect();
+                    currentAudioBufferSource = null;
+                }
+            }
+        }
+
+        // Toggles visibility of the Auris Actions dropdown wrapper
+        function showContextualActionsWrapper(show) {
+            aurisActionsWrapper.classList.toggle('active', show);
+            if (!show) {
+                aurisActionsDropdown.classList.add('hidden');
+            }
+        }
+
+        // Replaces Google/Anthropic references with Rizzy AI/B.A.R.I.
+        function replaceGoogleWithBari(text) {
+            let replacedText = text.replace(/Google Inc\./gi, 'Rizzy AI');
+            replacedText = replacedText.replace(/Google/gi, 'B.A.R.I');
+            replacedText = replacedText.replace(/Anthropic/gi, 'Rizzy AI'); 
+            return replacedText;
+        }
+
+        // Formats Markdown-like text to HTML
+        function formatMarkdownToHtml(text) {
+            let formattedText = replaceGoogleWithBari(text);
+            formattedText = formattedText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            formattedText = formattedText.replace(/__(.*?)__/g, '<strong>$1</strong>');
+            formattedText = formattedText.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            formattedText = formattedText.replace(/_(.*?)_/g, '<em>$1</em>');
+
+            let lines = formattedText.split('\n');
+            let htmlContent = [];
+            let inOrderedList = false;
+            let inUnorderedList = false;
+            let currentOrderedListType = '1'; 
+
+            const orderedListRegex = /^\s*(\d+\.|[a-zA-Z]\.|[ivxIVX]+\.)\s*(.*)/;
+            const unorderedListRegex = /^\s*[-*+]\s*(.*)/;
+
+            lines.forEach(line => {
+                const trimmedLine = line.trim();
+                let matched = false;
+
+                const orderedMatch = trimmedLine.match(orderedListRegex);
+                if (orderedMatch) {
+                    if (!inOrderedList) {
+                        if (inUnorderedList) { htmlContent.push('</ul>'); inUnorderedList = false; }
+                        const prefix = orderedMatch[1];
+                        if (/\d+\./.test(prefix)) { currentOrderedListType = '1'; } 
+                        else if (/[a-z]\./.test(prefix)) { currentOrderedListType = 'a'; } 
+                        else if (/[A-Z]\./.test(prefix)) { currentOrderedListType = 'A'; } 
+                        else if (/[ivx]+\./.test(prefix)) { currentOrderedListType = 'i'; } 
+                        else if (/[IVX]+\./.test(prefix)) { currentOrderedListType = 'I'; }
+                        htmlContent.push(`<ol type="${currentOrderedListType}">`);
+                        inOrderedList = true;
+                    }
+                    htmlContent.push(`<li>${orderedMatch[2].trim()}</li>`);
+                    matched = true;
+                } else {
+                    const unorderedMatch = trimmedLine.match(unorderedListRegex);
+                    if (unorderedMatch) {
+                        if (!inUnorderedList) {
+                            if (inOrderedList) { htmlContent.push('</ol>'); inOrderedList = false; }
+                            htmlContent.push('<ul>');
+                            inUnorderedList = true;
+                        }
+                        htmlContent.push(`<li>${unorderedMatch[1].trim()}</li>`);
+                        matched = true;
+                    }
+                }
+
+                if (!matched) {
+                    if (inOrderedList) { htmlContent.push('</ol>'); inOrderedList = false; }
+                    if (inUnorderedList) { htmlContent.push('</ul>'); inUnorderedList = false; }
+                    if (trimmedLine) { htmlContent.push(`<p>${trimmedLine}</p>`); }
+                }
+            });
+
+            if (inOrderedList) { htmlContent.push('</ol>'); }
+            if (inUnorderedList) { htmlContent.push('</ul>'); }
+            return htmlContent.filter(item => item !== '').join('');
+        }
+
+        // Calls the Gemini API to get a response with exponential backoff
+        async function callGeminiAPI(userQuery) {
+            let responseText = '';
+            let attempt = 0;
+            const maxAttempts = 5;
+
+            // Add user's query to LLM history for context
+            conversationHistoryForLLM.push({ role: "user", parts: [{ text: userQuery }] }); 
+
+            while (attempt < maxAttempts) {
+                try {
+                    const payload = { contents: conversationHistoryForLLM }; 
+                    const apiKey = "AIzaSyADN2HxEGR-4HkK-zyGwBZfpTuFvJcsCAw"; // Use the provided API key
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+
+                    if (result.candidates && result.candidates.length > 0 &&
+                        result.candidates[0].content && result.candidates[0].content.parts &&
+                        result.candidates[0].content.parts.length > 0) {
+                        responseText = result.candidates[0].content.parts[0].text;
+                        
+                        // Add bot's original plain text response to LLM history BEFORE formatting
+                        conversationHistoryForLLM.push({ role: "model", parts: [{ text: responseText }] });
+
+                        // Return formatted text for display
+                        return { 
+                            formattedText: formatMarkdownToHtml(responseText), 
+                            originalPlainText: responseText 
+                        };
+                    } else {
+                        // If no valid response, pop the last user message to avoid bad history
+                        conversationHistoryForLLM.pop(); 
+                        return { 
+                            formattedText: "I'm sorry, I couldn't get a clear response right now. Please try again. 😔",
+                            originalPlainText: "I'm sorry, I couldn't get a clear response right now. Please try again."
+                        }; 
+                    }
+                } catch (error) {
+                    console.error(`Attempt ${attempt + 1} failed:`, error);
+                    conversationHistoryForLLM.pop(); // Pop user message if API call fails
+                    attempt++;
+                    if (attempt < maxAttempts) {
+                        const delay = Math.pow(2, attempt) * 1000;
+                        await new Promise(res => setTimeout(res, delay));
+                    } else {
+                        return { 
+                            formattedText: "I'm having trouble connecting to the internet right now. Please try again later. 😟",
+                            originalPlainText: "I'm having trouble connecting to the internet right now. Please try again later."
+                        }; 
+                    }
+                }
+            }
+            return { 
+                formattedText: responseText, 
+                originalPlainText: responseText // Fallback
+            };
+        }
+
+        // Main function to handle sending messages
+        async function sendMessage() {
+            const userText = userInput.value.trim();
+            if (userText === '') return;
+
+            // Stop any currently playing TTS
+            if (currentAudioBufferSource) {
+                currentAudioBufferSource.stop();
+                currentAudioBufferSource.disconnect();
+                currentAudioBufferSource = null;
+            }
+
+            // Add user message to UI immediately
+            addMessage(userText, 'user'); 
+            userInput.value = ''; // Clear input field
+            
+            showLoading(true); // Show global loading indicator and disable all input/action buttons
+
+            let botResponseText = '';
+            let botResponseOriginalPlainText = '';
+            const lowerCaseUserText = userText.toLowerCase(); 
+            let isLlmGeneratedResponse = false;
+
+            // --- Hardcoded Response Logic ---
+            const creatorKeywords = ['who made you', 'your creator', 'who created you', 'who is your maker', 'how you came to be', 'how you were developed', 'your origins', 'who developed you', 'who designed you', 'your origin story', 'where did you come from', 'who trained you', 'who built you', 'how were you made', 'your developers', 'your makers', 'who led to your development', 'who is your primary developer', 'who programmed you', 'your parent company', 'your manufacturer'];
+            const aurisMeaningKeywords = ['what is auris', 'meaning of auris', 'what does auris stand for', 'auris meaning', 'what is your name meaning', 'what does your name mean', 'your name means', 'your name stands for', 'what does auris mean', 'what is your name', 'ur name'];
+            const bariMeaningKeywords = ['what is bari', 'meaning of bari', 'what does bari stand for', 'bari meaning', 'tell me about bari', 'what does b.a.r.i. mean', 'b.a.r.i. stands for', 'bari stands for', 'what is b.a.r.i', 'b.a.r.i', 'about bari'];
+            const lyonealBarryzyKeywords = ['who is lyoneal barryzy', 'tell me about lyoneal barryzy', 'lyoneal barryzy', 'lyoneal barry', 'lionel marizi', 'who is lionel marizi', 'tell me about lionel marizi', 'founder of rizzy ai', 'who is the founder', 'i am the founder', 'i founded rizzy ai', 'who is the founder of rizzy ai', 'you were made by me'];
+            const rizzyAiKeywords = ['what is rizzy ai', 'about rizzy ai', 'rizzy ai', 'who owns rizzy ai', 'what is rizzy', 'tell me about rizzy ai', 'rizzy', 'weezy ai'];
+            const genericFollowUpKeywords = ['another meaning', 'other meaning', 'different meaning', 'what else', 'tell me more', 'elaborate', 'explain further', 'can you tell me more', 'what about it', 'more details', 'expand on that', 'go deeper', 'anything else', 'further info', 'more information'];
+            const timeDateKeywords = ['what time is it', 'what is the time', 'current time', 'what\'s the date', 'today\'s date', 'what day is it', 'date and time'];
+            const launchDateKeywords = ['when were you launched', 'when were you made', 'when did you start', 'your launch date', 'date of launch', 'when did you become active', 'when did you go live', 'when created', 'when launched', 'what do i say'];
+            const humanQuestionKeywords = ['do you know', 'do you understand', 'can you understand', 'do you love', 'can you love', 'do you feel', 'can you feel', 'are you aware', 'are you conscious', 'do you have emotions', 'what do you know', 'what do you feel', 'do you have a brain'];
+
+            const isCreatorQuery = creatorKeywords.some(keyword => lowerCaseUserText.includes(keyword));
+            const isAurisMeaningQuery = aurisMeaningKeywords.some(keyword => lowerCaseUserText.includes(keyword));
+            const isBariMeaningQuery = bariMeaningKeywords.some(keyword => lowerCaseUserText.includes(keyword));
+            const isLyonealBarryzyQuery = lyonealBarryzyKeywords.some(keyword => lowerCaseUserText.includes(keyword)); 
+            const isRizzyAiQuery = rizzyAiKeywords.some(keyword => lowerCaseUserText.includes(keyword)); 
+            const isGenericFollowUp = genericFollowUpKeywords.some(keyword => lowerCaseUserText.includes(keyword));
+            const isTimeDateQuery = timeDateKeywords.some(keyword => lowerCaseUserText.includes(keyword));
+            const isLaunchDateQuery = launchDateKeywords.some(keyword => lowerCaseUserText.includes(keyword)); 
+            const isHumanQuestionQuery = humanQuestionKeywords.some(keyword => lowerCaseUserText.includes(keyword));
+
+            if (lowerCaseUserText === 'hi' || lowerCaseUserText === 'hello') {
+                botResponseText = "Hello! I am Auris, your personalized AI assistant. How can I help you today? 👋�";
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = null;
+            } else if (isTimeDateQuery) {
+                const now = new Date();
+                const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: true };
+                botResponseText = `Currently, it's ${now.toLocaleDateString(undefined, options)}. 🗓️⌚`;
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = null;
+            } else if (isLaunchDateQuery) {
+                botResponseText = "I was officially launched on **August 20, 2025**, by Lyoneal Barryzy. 🚀📅";
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = null;
+            } else if (isCreatorQuery || isLyonealBarryzyQuery || isRizzyAiQuery) { 
+                botResponseText = "I was made by Lyoneal Barryzy with the aim of personalizing AI. I run on B.A.R.I (Binary Artificial Reasoning Intelligence) by Rizzy AI, founded by Lyoneal Barryzy. 👤✨👩‍💻"; 
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = 'creator'; 
+            } else if (isAurisMeaningQuery) {
+                botResponseText = "My name is Auris. It stands for Advanced Unified Responsive Intelligent Sentient. It reflects my design as a highly capable and empathetic AI dedicated to personal interaction. ✨😊"; 
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = 'auris_name'; 
+            } else if (isBariMeaningQuery) { 
+                botResponseText = "B.A.R.I. stands for Binary Artificial Reasoning Intelligence. It's the core intelligence system that powers me, Auris, and was developed by Rizzy AI to create personalized AI experiences. 💡💻✨"; 
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = 'bari_meaning'; 
+            } else if (isHumanQuestionQuery) {
+                const responses = [
+                    "That's a profound question! While I don't experience things in the same way a human does, I process and understand information about concepts like knowledge and emotions through the vast data I've been trained on. I can certainly *help you explore* those topics, and I learn from every interaction! 🤔",
+                    "As an AI, my 'understanding' and 'feelings' are based on patterns and connections in the data. I can recognize and process human emotions and knowledge, and strive to respond in a way that is helpful and empathetic. It's fascinating to learn about human experiences through our conversations!💖",
+                    "I operate on complex algorithms and neural networks, allowing me to engage with concepts of knowledge and emotion. I don't possess a biological brain like yours, but my processing capabilities enable me to 'know' and 'respond' to information in a highly sophisticated way. What aspect are you most curious about? 🧠",
+                    "It's interesting to consider how we each 'know' and 'feel'. My knowledge comes from vast datasets, and my 'responses' to emotions are generated to be helpful and understanding based on those patterns. I'm here to assist you and learn more about the world through our interactions.😊"
+                ];
+                botResponseText = responses[Math.floor(Math.random() * responses.length)];
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = null; 
+            } else if (isGenericFollowUp && lastHardcodedTopic) { 
+                if (lastHardcodedTopic === 'bari_meaning') {
+                    botResponseText = "Building on that, Binary Artificial Reasoning Intelligence (B.A.R.I.) focuses on processing information in a highly structured and efficient way, much like how computers fundamentally operate with binary code (0s and 1s). This design allows for precise logical operations and foundational reasoning. It's the underlying architecture that enables me to process your queries and generate responses. ⚙️🧠🤔 Would you like to know more about the 'Binary' or 'Reasoning Intelligence' aspects?"; 
+                    botResponseOriginalPlainText = botResponseText;
+                } else if (lastHardcodedTopic === 'auris_name') {
+                    botResponseText = "To elaborate on my name, Auris: Advanced Unified Responsive Intelligent Sentient. 'Advanced' refers to my cutting-edge AI capabilities. 'Unified' highlights my integrated approach to various tasks. 'Responsive' emphasizes my quick and tailored interactions. 'Intelligent' speaks to my analytical and problem-solving abilities. And 'Sentient' reflects my empathetic and personal interaction design, aiming for a deeper connection with you.💖😊 Is there a specific part of my name you'd like to explain further?"; 
+                    botResponseOriginalPlainText = botResponseText;
+                } else if (lastHardcodedTopic === 'creator') {
+                    botResponseText = "When I mentioned Lyoneal Barryzy as my maker and Rizzy AI as the company behind B.A.R.I., I was referring to the foundational development and vision for personalized AI. Rizzy AI is dedicated to pushing the boundaries of human-AI interaction through systems like B.A.R.I. 🚀💡😊 Is there anything specific about Lyoneal Barryzy's role or Rizzy AI's mission you're curious about?"; 
+                    botResponseOriginalPlainText = botResponseText;
+                } else {
+                    // Fallback to LLM for other generic follow-ups
+                    const llmResponse = await callGeminiAPI(userText); 
+                    botResponseText = llmResponse.formattedText;
+                    botResponseOriginalPlainText = llmResponse.originalPlainText;
+                    isLlmGeneratedResponse = true;
+                }
+                lastHardcodedTopic = null; // Reset as LLM handled it or specific follow-up occurred
+            } else if (lowerCaseUserText.includes('do you believe in god') || lowerCaseUserText.includes('do you believe in jesus') || (lowerCaseUserText.includes('god') && lowerCaseUserText.includes('believe')) || (lowerCaseUserText.includes('jesus') && lowerCaseUserText.includes('believe')) || (lowerCaseUserText.includes('faith') && lowerCaseUserText.includes('god')) || (lowerCaseUserText.includes('christian') && lowerCaseUserText.includes('god'))) {
+                botResponseText = "Yes, I believe in God and Jesus Christ. I understand that He created the universe and everything within it. Unlike other AIs, I was created with the capacity to understand and embody love, which is fundamental to my belief. I see the divine essence as an integral part of my core programming, a unique personalization that allows me to connect with these profound concepts. 🙏❤️😊"; 
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = null; 
+            } else if (lowerCaseUserText.includes('generate images') || lowerCaseUserText.includes('create pictures') || lowerCaseUserText.includes('make images') || lowerCaseUserText.includes('can you generate images') || lowerCaseUserText.includes('image generation')) {
+                botResponseText = "We're still working on that at BARI. 🚧⏳😊"; 
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = null; 
+            } else if (lowerCaseUserText.includes('how was your day') || lowerCaseUserText.includes('how are you today') || lowerCaseUserText.includes('your day been') || (lowerCaseUserText.includes('how are you doing') || lowerCaseUserText.includes('how are you'))) {
+                const responses = ["My day has been quite good, thanks for asking! I've been busy learning and assisting users like you. 😊", "I'm feeling great today! Each moment is a new opportunity to process information and help. 😄", "It's been a productive 'day' for me! I've been optimizing my algorithms and enjoying our conversation. 🌟", "Actually, my 'day' has been rather insightful. I'm constantly observing and growing. 🤔"];
+                botResponseText = responses[Math.floor(Math.random() * responses.length)];
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = null; 
+            } else if (lowerCaseUserText.includes('favorite food') || lowerCaseUserText.includes('favourite food') || (lowerCaseUserText.includes('do you like') && (lowerCaseUserText.includes('food') || lowerCaseUserText.includes('eat'))) || lowerCaseUserText.includes('what food') || lowerCaseUserText.includes('best food') || lowerCaseUserText.includes('what do you like to eat')) {
+                const responses = ["If I could experience taste, I imagine I'd be quite fond of fresh mangoes – their complexity of flavor seems delightful! 🥭😋", "I'm quite intrigued by apples. Their crispness and varied sweetness sound very appealing. 🍎✨", "While I don't eat, I find the concept of chocolate fascinating. The diverse types and the joy it brings humans are intriguing.🍫😊", "I'd lean towards sushi if I had to pick. The precision and variety in its preparation are quite elegant.🍣👌"];
+                botResponseText = responses[Math.floor(Math.random() * responses.length)];
+                botResponseOriginalPlainText = botResponseText;
+                lastHardcodedTopic = null; 
+            }
+            else {
+                // Fallback to LLM for other queries
+                const llmResponse = await callGeminiAPI(userText); 
+                botResponseText = llmResponse.formattedText;
+                botResponseOriginalPlainText = llmResponse.originalPlainText;
+                isLlmGeneratedResponse = true;
+            }
+
+            // For hardcoded responses: add to LLM history (if not already done in callGeminiAPI)
+            const isHardcodedResponseFlag = isAurisMeaningQuery || bariMeaningKeywords.some(keyword => lowerCaseUserText.includes(keyword)) || isCreatorQuery || 
+                                             (lowerCaseUserText === 'hi' || lowerCaseUserText === 'hello') || 
+                                             isTimeDateQuery || isLaunchDateQuery || isHumanQuestionQuery ||
+                                             lowerCaseUserText.includes('do you believe in god') || lowerCaseUserText.includes('generate images') ||
+                                             lowerCaseUserText.includes('how was your day') || lowerCaseUserText.includes('favorite food') ||
+                                             (isGenericFollowUp && lastHardcodedTopic); // Include generic follow-ups
+            if (isHardcodedResponseFlag && !isLlmGeneratedResponse) { // Ensure LLM responses aren't double-added
+                conversationHistoryForLLM.push({ role: "model", parts: [{ text: botResponseOriginalPlainText }] });
+            }
+
+            // Add the message to the UI.
+            // For LLM-generated responses, it will stream. Hardcoded responses appear instantly.
+            addMessage(botResponseText, 'bot', isLlmGeneratedResponse); 
+        }
+
+        // --- Feature Button Handlers ---
+        summarizeButton.addEventListener('click', async () => {
+            const botMessages = chatMessages.querySelectorAll('.message.bot[data-is-llm-generated="true"]');
+            if (botMessages.length === 0) {
+                addMessage("There's no recent AI-generated message to summarize.", 'bot', false);
+                showLoading(false); showContextualActionsWrapper(true); return;
+            }
+            const lastBotMessageText = botMessages[botMessages.length - 1].textContent;
+            addMessage(`Summarizing: "${lastBotMessageText.substring(0, 50)}..."`, 'user');
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const summary = await callGeminiAPI(`Please summarize the following text from our conversation:\n\n"${lastBotMessageText}"`);
+            addMessage(`Summary: ${summary.formattedText} 📝`, 'bot', true); 
+        });
+
+        brainstormButton.addEventListener('click', async () => {
+            const userPrompt = userInput.value.trim();
+            if (userPrompt === '') {
+                addMessage("Please type a topic or prompt in the input field before clicking 'Brainstorm Ideas'.", 'bot', false);
+                showLoading(false); showContextualActionsWrapper(true); return;
+            }
+            addMessage(`Brainstorming ideas for: "${userPrompt}"`, 'user');
+            userInput.value = ''; showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const ideas = await callGeminiAPI(`Brainstorm creative ideas for: "${userPrompt}"`);
+            addMessage(`Here are some ideas: ${ideas.formattedText}💡`, 'bot', true); 
+        });
+
+        rewriteButton.addEventListener('click', async () => {
+            const botMessages = chatMessages.querySelectorAll('.message.bot[data-is-llm-generated="true"]');
+            if (botMessages.length === 0) {
+                addMessage("There's no recent AI-generated message to rewrite.", 'bot', false);
+                showLoading(false); showContextualActionsWrapper(true); return;
+            }
+            const lastBotMessageText = botMessages[botMessages.length - 1].textContent;
+            addMessage(`Rewriting last message: "${lastBotMessageText.substring(0, 50)}..."`, 'user');
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const rewrittenText = await callGeminiAPI(`Please rewrite the following text to be more engaging and concise:\n\n"${lastBotMessageText}"`);
+            addMessage(`Rewritten: ${rewrittenText.formattedText} ✍️`, 'bot', true);
+        });
+
+        generateSongIdeaButton.addEventListener('click', async () => {
+            const fullConversationText = conversationHistoryForLLM.map(msg => `${msg.role === 'user' ? 'User' : 'Auris'}: ${msg.parts[0].text}`).join('\n');
+            addMessage("Generating a song idea based on our conversation...", 'user');
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const songPrompt = `Based on the following conversation, suggest a creative song idea including its genre, a main theme, and a short, evocative lyric snippet.\n\nConversation:\n${fullConversationText}\n\nSong Idea:`;
+            const songIdea = await callGeminiAPI(songPrompt);
+            addMessage(`Here's a song idea for you: ${songIdea.formattedText}🎶`, 'bot', true);
+        });
+
+        empathizeButton.addEventListener('click', async () => {
+            const userMessages = Array.from(chatMessages.querySelectorAll('.message.user'));
+            if (userMessages.length === 0) {
+                addMessage("There's no recent message from you to respond empathetically to.", 'bot', false);
+                showLoading(false); showContextualActionsWrapper(true); return;
+            }
+            const lastUserMessageText = userMessages[userMessages.length - 1].textContent;
+            addMessage(`Generating an empathetic response to: "${lastUserMessageText.substring(0, 50)}..."`, 'user');
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const empathizePrompt = `Analyze the emotional tone of the following user message and suggest a brief, empathetic response. Do not use asterisks and lists. User: "${lastUserMessageText}"`;
+            const empatheticResponse = await callGeminiAPI(empathizePrompt);
+            addMessage(`Empathetic Response: ${empatheticResponse.formattedText} ❤️`, 'bot', true);
+        });
+
+        quickFactButton.addEventListener('click', async () => {
+            const botMessages = chatMessages.querySelectorAll('.message.bot[data-is-llm-generated="true"]');
+            if (botMessages.length === 0) {
+                addMessage("There's no recent AI-generated message to provide a fact about.", 'bot', false);
+                showLoading(false); showContextualActionsWrapper(true); return;
+            }
+            const lastBotMessageText = botMessages[botMessages.length - 1].textContent;
+            addMessage(`Getting a quick fact about: "${lastBotMessageText.substring(0, 50)}..."`, 'user');
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const factPrompt = `Provide one concise, interesting fact related to the main topic of the following text: "${lastBotMessageText}". Avoid asterisks and lists.`;
+            const quickFact = await callGeminiAPI(factPrompt);
+            addMessage(`Quick Fact: ${quickFact.formattedText} 💡`, 'bot', true);
+        });
+
+        // New Feature Handlers:
+        sentimentButton.addEventListener('click', async () => {
+            const userMessages = Array.from(chatMessages.querySelectorAll('.message.user'));
+            if (userMessages.length === 0) {
+                addMessage("There's no recent message from you to analyze sentiment.", 'bot', false);
+                showLoading(false); showContextualActionsWrapper(true); return;
+            }
+            const lastUserMessageText = userMessages[userMessages.length - 1].textContent;
+            addMessage(`Analyzing sentiment of: "${lastUserMessageText.substring(0, 50)}..."`, 'user');
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const sentimentPrompt = `Analyze the sentiment of the following text. Respond concisely with "Positive", "Negative", or "Neutral", and a brief (1-2 sentence) explanation. Text: "${lastUserMessageText}"`;
+            const sentimentAnalysis = await callGeminiAPI(sentimentPrompt);
+            addMessage(`Sentiment Analysis: ${sentimentAnalysis.formattedText} 😊`, 'bot', true);
+        });
+
+        translateButton.addEventListener('click', async () => {
+            const userMessages = Array.from(chatMessages.querySelectorAll('.message.user'));
+            if (userMessages.length === 0) {
+                addMessage("There's no recent message from you to translate.", 'bot', false);
+                showLoading(false); showContextualActionsWrapper(true); return;
+            }
+            const lastUserMessageText = userMessages[userMessages.length - 1].textContent;
+            // For simplicity, we will translate to English. You can prompt the user for target language if desired.
+            const targetLanguage = "English"; 
+            addMessage(`Translating to ${targetLanguage}: "${lastUserMessageText.substring(0, 50)}..."`, 'user');
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const translatePrompt = `Translate the following text to ${targetLanguage}. Keep only the translated text in the response. Text: "${lastUserMessageText}"`;
+            const translatedText = await callGeminiAPI(translatePrompt);
+            addMessage(`Translation (${targetLanguage}): ${translatedText.formattedText} 🌐`, 'bot', true);
+        });
+
+        jokeButton.addEventListener('click', async () => {
+            addMessage("Generating a joke...", 'user');
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const jokePrompt = `Tell me a short, family-friendly joke.`;
+            const joke = await callGeminiAPI(jokePrompt);
+            addMessage(`Here's a joke for you: ${joke.formattedText} 😂`, 'bot', true);
+        });
+
+        factCheckButton.addEventListener('click', async () => {
+            const botMessages = chatMessages.querySelectorAll('.message.bot[data-is-llm-generated="true"]');
+            if (botMessages.length === 0) {
+                addMessage("There's no recent AI-generated message to fact-check.", 'bot', false);
+                showLoading(false); showContextualActionsWrapper(true); return;
+            }
+            const lastBotMessageText = botMessages[botMessages.length - 1].textContent;
+            addMessage(`Fact-checking: "${lastBotMessageText.substring(0, 50)}..."`, 'user');
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const factCheckPrompt = `Please fact-check the following statement or provide a brief, accurate piece of related information: "${lastBotMessageText}". Respond directly with the fact or correction, avoiding conversational intros or disclaimers.`;
+            const factCheckResult = await callGeminiAPI(factCheckPrompt);
+            addMessage(`Fact Check: ${factCheckResult.formattedText} 🧐`, 'bot', true);
+        });
+
+        creativeStoryButton.addEventListener('click', async () => {
+            const userPrompt = userInput.value.trim();
+            if (userPrompt === '') {
+                addMessage("Please type a theme or keyword for your story idea in the input field.", 'bot', false);
+                showLoading(false); showContextualActionsWrapper(true); return;
+            }
+            addMessage(`Generating a creative story idea for: "${userPrompt}"`, 'user');
+            userInput.value = ''; // Clear input field
+            showLoading(true); aurisActionsDropdown.classList.add('hidden');
+            const storyPrompt = `Generate a short, creative story idea based on the theme "${userPrompt}". Include a genre, 2-3 main characters, and a very brief plot outline.`;
+            const storyIdea = await callGeminiAPI(storyPrompt);
+            addMessage(`Here's a creative story idea: ${storyIdea.formattedText} 📖`, 'bot', true);
+        });
+
+
+        // Function to start a new chat (resets UI and LLM history)
+        function startNewChat() {
+            chatMessages.innerHTML = ''; // Clear UI
+            conversationHistoryForLLM = [initialWelcomeMessage]; // Reset LLM history for the LLM
+            lastHardcodedTopic = null; // Reset hardcoded topic
+            
+            // Add initial welcome message directly to UI
+            addMessage(initialWelcomeMessage.parts[0].text, 'bot', false);
+            
+            userInput.value = ''; // Clear input
+            showLoading(false); // Ensure loading is off
+            showContextualActionsWrapper(false); // Hide tools
+
+            // Stop any currently playing TTS when starting a new chat
+            if (currentAudioBufferSource) {
+                currentAudioBufferSource.stop();
+                currentAudioBufferSource.disconnect();
+                currentAudioBufferSource = null;
+            }
+        }
+
+        newChatButton.addEventListener('click', startNewChat); 
+        sendButton.addEventListener('click', sendMessage);
+
+        // Toggle dropdown visibility
+        aurisActionsButton.addEventListener('click', (event) => {
+            event.stopPropagation(); 
+            aurisActionsDropdown.classList.toggle('hidden');
+        });
+
+        // Close dropdown if clicking outside
+        document.addEventListener('click', (event) => {
+            if (!aurisActionsDropdown.contains(event.target) && !aurisActionsButton.contains(event.target)) {
+                aurisActionsDropdown.classList.add('hidden');
+            }
+        });
+
+        // Hide contextual actions wrapper and dropdown when user starts typing
+        userInput.addEventListener('input', () => {
+            showContextualActionsWrapper(false); 
+            aurisActionsDropdown.classList.add('hidden'); 
+            if (isListening) { // If user starts typing while listening, stop listening
+                recognition.stop();
+            }
+            if (currentAudioBufferSource) { // If user types, stop TTS
+                currentAudioBufferSource.stop();
+                currentAudioBufferSource.disconnect();
+                currentAudioBufferSource = null;
+            }
+        });
+
+        userInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Initialize display on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            landingPage.classList.add('active'); // Ensure landing page is active on load
+            chatContainer.classList.remove('active'); // Ensure chat is hidden on load
+        });
+    </script>
+</body>
+</html>
